@@ -1,0 +1,42 @@
+name: Python Common release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: python-common-wheel
+          path: dist
+
+      - name: Verify the artifact and prepare a draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WHEEL: ${{ needs.verify.outputs.wheel }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        working-directory: dist
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$WHEEL" == "discord_python_common-${GITHUB_REF_NAME#v}-py3-none-any.whl" ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$DIGEST" "$WHEEL" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          test "$(gh api "repos/$GH_REPO/commits/tags%2F$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" "$WHEEL" SHA256SUMS \
+            --verify-tag --draft --title "$GITHUB_REF_NAME" --generate-notes

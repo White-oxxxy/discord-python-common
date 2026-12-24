@@ -23,6 +23,7 @@ extend-select = ["I"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["discord_python_common", "tests"]
+extra-standard-library = ["tomllib"]
 
 [tool.pyright]
 typeCheckingMode = "standard"
